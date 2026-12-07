@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Expenses</title>
+<meta name="theme-color" content="#00a86b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: a calm money tool, quick to use every evening
+   IDEA: a pharmacy-label box — each month is a box, each day a dose of spending
+   PICTURE: the month calendar itself, every day showing its rupee total and a heat tint
+   COLOUR and TYPE: white, emerald block, pale pink block, black; the phone's own system font (works offline)
+   LAYOUT: emerald header with big month total, calendar, then day panel; side by side on wide screens */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eaf6ef);--mut:light-dark(#5b615e,#9bb3a7);
+--em:#00a86b;--pk:light-dark(#ffd6e0,#3a1e27);--pki:light-dark(#7a1f3a,#ffd6e0);
+--line:light-dark(#e3e7e5,#163225);--card:light-dark(#fff,#071d13);
+--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--em)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.top{background:var(--em);color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) calc(max(4vw,16px) + var(--sr)) 22px calc(max(4vw,16px) + var(--sl));display:flex;flex-wrap:wrap;gap:12px 40px;align-items:end;justify-content:space-between}
+.top h1{margin:0;font-size:clamp(28px,5vw,46px);line-height:1.05;font-weight:800}
+.nav{display:flex;gap:8px;align-items:center;margin-top:10px}
+.nav button{width:44px;height:44px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font-size:22px;font-weight:800;line-height:1}
+.nav .today{width:auto;padding:0 14px;font-size:15px}
+.big{text-align:right}
+.big small{display:block;font-size:14px;opacity:.9}
+.big b{font-size:clamp(34px,6vw,56px);line-height:1;font-weight:800;white-space:nowrap}
+.stats{display:flex;flex-wrap:wrap;gap:4px 22px;padding:10px calc(max(4vw,16px) + var(--sr)) 10px calc(max(4vw,16px) + var(--sl));background:var(--pk);color:var(--pki);font-size:15px}
+.stats b{font-weight:800;white-space:nowrap}
+.wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:"cal panel" "cats panel";align-items:start;gap:22px;padding:18px calc(max(4vw,16px) + var(--sr)) 24px calc(max(4vw,16px) + var(--sl));max-width:1240px;margin:0 auto}
+.calbox{grid-area:cal}.panel{grid-area:panel}.cats{grid-area:cats}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dow{font-size:13px;color:var(--mut);text-align:center;font-weight:600}
+.d{min-height:78px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:6px 7px;text-align:left;display:flex;flex-direction:column;justify-content:space-between}
+.d .n{font-size:14px;font-weight:600;color:var(--mut)}
+.d .a{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d.has{border-color:transparent}
+.d.is-today{border-color:var(--em)}
+.d.is-today .n{color:var(--em);font-weight:800}
+.d.sel{outline:3px solid var(--ink);outline-offset:1px}
+.d.blank{visibility:hidden}
+.panel{border:2px solid var(--ink);border-radius:14px;padding:16px;align-self:start;background:var(--card)}
+.panel h2{margin:0;font-size:20px;line-height:1.2}
+.dtot{font-size:38px;font-weight:800;line-height:1.1;margin:4px 0 12px;white-space:nowrap}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+input,select{height:46px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;width:100%}
+#amt{grid-column:1/-1;font-size:22px;font-weight:800;height:54px}
+.add{grid-column:1/-1;height:50px;border:0;border-radius:10px;background:var(--em);color:#fff;font-weight:800;font-size:17px}
+ul{list-style:none;margin:14px 0 0;padding:0}
+li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+li .t{flex:1;overflow-wrap:anywhere}
+li .t span{display:block;font-size:13px;color:var(--mut)}
+li .v{font-weight:800;white-space:nowrap}
+li button{width:44px;height:44px;border:0;border-radius:8px;background:var(--pk);color:var(--pki);font-weight:800}
+.empty{color:var(--mut);font-size:15px;border:0!important}
+.cats:empty{display:none}
+.cats h3{font-size:16px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:6.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.row b{white-space:nowrap;text-align:right}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--em)}
+.backup{max-width:1240px;margin:0 auto;padding:4px calc(max(4vw,16px) + var(--sr)) 28px calc(max(4vw,16px) + var(--sl))}
+.backup .box{background:var(--pk);color:var(--pki);border-radius:14px;padding:16px}
+.backup h3{margin:0 0 4px;font-size:17px}
+.backup p{margin:0 0 12px;font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button,.btns label{height:46px;padding:0 16px;border-radius:10px;border:2px solid currentColor;background:transparent;font-weight:800;font-size:15px;display:inline-flex;align-items:center;cursor:pointer}
+.btns .pri{background:var(--pki);color:var(--pk);border-color:var(--pki)}
+#file{position:absolute;width:1px;height:1px;opacity:0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(140%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;max-width:90vw;transition:transform .25s,visibility .25s;z-index:9;visibility:hidden}
+.toast.on{transform:translateX(-50%) translateY(0);visibility:visible}
+dialog{border:0;border-radius:16px;padding:20px;max-width:340px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog p{margin:0 0 16px}
+dialog .btns button{flex:1;justify-content:center}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr);grid-template-areas:"cal" "panel" "cats"}}
+@media(max-width:600px){.d{min-height:56px;padding:4px 5px}.d .a{font-size:11.5px}.d .n{font-size:13px}.cal{gap:4px}.big{text-align:left}.top{align-items:start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1 id="mon">Month</h1>
+    <div class="nav">
+      <button id="prev" aria-label="Previous month">‹</button>
+      <button id="next" aria-label="Next month">›</button>
+      <button id="tod" class="today">Today</button>
+    </div>
+  </div>
+  <div class="big"><small>Month total</small><b id="mtot">₹0</b></div>
+</header>
+<div class="stats" id="stats"></div>
+<main class="wrap">
+  <section class="calbox"><div class="cal" id="cal" aria-label="Calendar"></div></section>
+  <section class="cats" id="cats"></section>
+  <aside class="panel">
+    <h2 id="dtitle">Today</h2>
+    <div class="dtot" id="dtot">₹0</div>
+    <form id="f" autocomplete="off">
+      <input id="amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount ₹" required>
+      <input id="nt" type="text" maxlength="60" placeholder="What for?">
+      <select id="cat" aria-label="Category"></select>
+      <button class="add" type="submit">Add expense</button>
+    </form>
+    <ul id="list"></ul>
+  </aside>
+</main>
+<section class="backup">
+  <div class="box">
+    <h3>Backup</h3>
+    <p id="bk">Your expenses are saved only on this phone. Save a backup to Files or iCloud once a month.</p>
+    <div class="btns">
+      <button class="pri" id="save">Save backup</button>
+      <label for="file">Restore backup</label>
+      <input id="file" type="file" accept=".json,application/json">
+    </div>
+  </div>
+</section>
+<dialog id="dlg"><p id="dmsg"></p><div class="btns"><button id="dno">Cancel</button><button class="pri" id="dyes">Yes</button></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const CATS=['Food','Travel','Groceries','Bills','Shopping','Health','Rent','Fuel','Other'];
+const LS='expense-calendar-v1', LB='expense-calendar-lastbackup';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fmt=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+const short=n=>n>=1e5?'₹'+(n/1e5).toFixed(n<1e6?1:0).replace(/\.0$/,'')+'L':n>=1e3?'₹'+(n/1e3).toFixed(n<1e4?1:0).replace(/\.0$/,'')+'k':'₹'+Math.round(n);
+const sum=a=>(a||[]).reduce((s,x)=>s+(+x.amt||0),0);
+let now=new Date();
+let view=new Date(now.getFullYear(),now.getMonth(),1);
+let sel=key(now);
+let days={};
+$('cat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
+
+function load(){try{days=clean(JSON.parse(localStorage.getItem(LS)))}catch(e){days={}}}
+function persist(){try{localStorage.setItem(LS,JSON.stringify(days))}catch(e){toast('Could not save — phone storage full?')}}
+function clean(o){const out={};if(!o||typeof o!=='object')return out;
+  for(const k in o){if(!/^\d{4}-\d\d-\d\d$/.test(k)||!Array.isArray(o[k]))continue;
+    const it=o[k].filter(x=>x&&+x.amt>0).map(x=>({id:String(x.id||Math.random().toString(36).slice(2)),amt:+x.amt,note:String(x.note||'').slice(0,60),cat:String(x.cat||'Other').slice(0,20),t:+x.t||0}));
+    if(it.length)out[k]=it}
+  return out}
+let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2600)}
+function ask(msg){return new Promise(r=>{$('dmsg').textContent=msg;const d=$('dlg');
+  const done=v=>{d.close();$('dyes').onclick=$('dno').onclick=null;r(v)};
+  $('dyes').onclick=()=>done(true);$('dno').onclick=()=>done(false);d.showModal()})}
+
+function render(){
+  now=new Date();
+  const y=view.getFullYear(),m=view.getMonth(),mk=`${y}-${pad(m+1)}-`;
+  $('mon').textContent=view.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const first=(new Date(y,m,1).getDay()+6)%7, dim=new Date(y,m+1,0).getDate();
+  const tots=[];let mt=0,max=0,cnt=0,best=0;
+  for(let d=1;d<=dim;d++){const t=sum(days[mk+pad(d)]);tots[d]=t;mt+=t;if(t>0){cnt++;if(t>max){max=t;best=d}}}
+  let h=['M','T','W','T','F','S','S'].map(w=>`<div class="dow">${w}</div>`).join('');
+  for(let i=0;i<first;i++)h+='<div class="d blank"></div>';
+  const tk=key(now);
+  for(let d=1;d<=dim;d++){
+    const k=mk+pad(d),t=tots[d];
+    const bg=t>0?`background:color-mix(in srgb,var(--em) ${Math.round(12+58*t/max)}%,var(--card))`:'';
+    h+=`<button class="d${t>0?' has':''}${k===tk?' is-today':''}${k===sel?' sel':''}" data-k="${k}" style="${bg}" aria-label="${d}, ${t>0?fmt(t):'no expenses'}"><span class="n">${d}</span><span class="a">${t>0?(innerWidth<600?short(t):fmt(t)):''}</span></button>`;
+  }
+  $('cal').innerHTML=h;
+  $('mtot').textContent=fmt(mt);
+  let yt=0;for(const k in days)if(k.startsWith(y+'-'))yt+=sum(days[k]);
+  const isCur=y===now.getFullYear()&&m===now.getMonth();
+  const elapsed=isCur?now.getDate():dim;
+  const wd=new Date(now.getFullYear(),now.getMonth(),now.getDate());wd.setDate(wd.getDate()-((wd.getDay()+6)%7));
+  let wk=0;for(let i=0;i<7;i++){wk+=sum(days[key(wd)]);wd.setDate(wd.getDate()+1)}
+  $('stats').innerHTML=[
+    ['Today',fmt(sum(days[tk]))],['This week',fmt(wk)],['Avg/day',fmt(Math.round(mt/elapsed))],
+    ['Highest',best?`${best} ${view.toLocaleDateString('en-IN',{month:'short'})} · ${fmt(max)}`:'—'],
+    [y+' total',fmt(yt)]
+  ].map(([l,v])=>`<span>${l}: <b>${esc(v)}</b></span>`).join('');
+  const bc={};
+  for(let d=1;d<=dim;d++)for(const x of days[mk+pad(d)]||[])bc[x.cat]=(bc[x.cat]||0)+x.amt;
+  const cs=Object.entries(bc).sort((a,b)=>b[1]-a[1]);
+  $('cats').innerHTML=cs.length?'<h3>Where it went this month</h3>'+cs.map(([c,v])=>`<div class="row"><span>${esc(c)}</span><div class="bar"><i style="width:${(v/cs[0][1]*100).toFixed(1)}%"></i></div><b>${esc(fmt(v))}</b></div>`).join(''):'';
+  renderDay();renderBackup();
+}
+function renderDay(){
+  const [y,m,d]=sel.split('-').map(Number);
+  $('dtitle').textContent=new Date(y,m-1,d).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
+  const items=days[sel]||[];
+  $('dtot').textContent=fmt(sum(items));
+  $('list').innerHTML=items.length?items.map(x=>`<li><div class="t">${esc(x.note||x.cat)}<span>${esc(x.cat)}</span></div><span class="v">${esc(fmt(x.amt))}</span><button data-del="${esc(x.id)}" aria-label="Delete">✕</button></li>`).join(''):'<li class="empty">No expenses on this day yet.</li>';
+}
+function renderBackup(){
+  let lb=0;try{lb=+localStorage.getItem(LB)||0}catch(e){}
+  const n=Object.values(days).reduce((s,a)=>s+a.length,0);
+  $('bk').textContent='Saved only on this phone ('+n+' entries). '+(lb?'Last backup: '+new Date(lb).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+'.':'No backup yet — save one to Files or iCloud.');
+}
+
+$('cal').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;sel=b.dataset.k;render();
+  if(innerWidth<=820)document.querySelector('.panel').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>$('amt').focus(),300)});
+$('list').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  const x=(days[sel]||[]).find(i=>i.id===b.dataset.del);if(!x||!await ask(`Delete ${fmt(x.amt)} (${x.note||x.cat})?`))return;
+  days[sel]=days[sel].filter(i=>i.id!==x.id);if(!days[sel].length)delete days[sel];persist();render()});
+$('f').addEventListener('submit',e=>{e.preventDefault();
+  const amt=parseFloat($('amt').value);if(!(amt>0))return;
+  (days[sel]=days[sel]||[]).push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),amt:Math.round(amt*100)/100,note:$('nt').value.trim(),cat:$('cat').value,t:Date.now()});
+  persist();$('amt').value='';$('nt').value='';render();toast('Added '+fmt(amt))});
+$('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);render()};
+$('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render()};
+$('tod').onclick=()=>{now=new Date();view=new Date(now.getFullYear(),now.getMonth(),1);sel=key(now);render()};
+
+$('save').onclick=async()=>{
+  const name='expenses-backup-'+key(new Date())+'.json';
+  const blob=new Blob([JSON.stringify({app:'expense-calendar',version:1,saved:new Date().toISOString(),days},null,1)],{type:'application/json'});
+  const file=new File([blob],name,{type:'application/json'});
+  let ok=false;
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:name});ok=true}catch(e){if(e.name==='AbortError')return}
+  }
+  if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+  try{localStorage.setItem(LB,Date.now())}catch(e){}
+  renderBackup();toast('Backup ready — choose “Save to Files”');
+};
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let data;try{data=clean(JSON.parse(await f.text()).days)}catch(err){toast('That file is not an expenses backup');return}
+  const n=Object.values(data).reduce((s,a)=>s+a.length,0);
+  if(!n){toast('That backup has no expenses in it');return}
+  if(!await ask(`Restore ${n} entries from this backup? Entries already on this phone are kept; duplicates are skipped.`))return;
+  for(const k in data){const have=days[k]||[],ids=new Set(have.map(x=>x.id));
+    const add=data[k].filter(x=>!ids.has(x.id));if(add.length)days[k]=have.concat(add)}
+  persist();render();toast('Restored '+n+' entries');
+};
+
+load();render();
+let rw=innerWidth;addEventListener('resize',()=>{if((rw<600)!==(innerWidth<600))render();rw=innerWidth});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
